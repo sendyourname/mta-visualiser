@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+dist/
+.DS_Store
+ios/MTAVisualiser.xcodeproj/
+ios/build/
+ios/DerivedData/
+*.xcworkspace
+*.xcuserdata
