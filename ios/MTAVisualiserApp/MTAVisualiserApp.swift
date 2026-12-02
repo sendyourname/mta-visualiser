@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct MTAVisualiserApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var deepLinkedStation: Station?
 
     var body: some Scene {
@@ -10,6 +11,17 @@ struct MTAVisualiserApp: App {
                 .preferredColorScheme(.dark)
                 .onOpenURL { url in
                     handleDeepLink(url)
+                }
+                .task(id: scenePhase == .active) {
+                    guard scenePhase == .active else { return }
+                    while !Task.isCancelled {
+                        await LiveActivityManager.shared.refreshStaleActiveActivities(minAgeSeconds: 12)
+                        do {
+                            try await Task.sleep(nanoseconds: 15 * 1_000_000_000)
+                        } catch {
+                            break
+                        }
+                    }
                 }
         }
     }

@@ -125,11 +125,11 @@ enum WidgetDisplayModeOption: String, AppEnum {
 struct SubwayBoardConfigurationIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Subway Station Board"
     static var description = IntentDescription(
-        "Customize your NYC subway station, direction, and lines."
+        "Customize up to 5 NYC subway stations, direction, and lines."
     )
 
-    @Parameter(title: "Station")
-    var station: StationEntity?
+    @Parameter(title: "Stations (Up to 5)", default: [])
+    var stations: [StationEntity]
 
     @Parameter(title: "Direction", default: .both)
     var direction: WidgetDirectionOption
@@ -140,29 +140,47 @@ struct SubwayBoardConfigurationIntent: WidgetConfigurationIntent {
     @Parameter(title: "Multi-Line View", default: .combined)
     var displayMode: WidgetDisplayModeOption
 
-    var resolvedStation: Station {
-        if let id = station?.id, let found = StationCatalog.shared.station(id: id) {
-            return found
+    /// Resolves up to 5 configured stations, deduplicated while preserving user order.
+    var resolvedStations: [Station] {
+        var result: [Station] = []
+        var seen = Set<String>()
+        for entity in stations {
+            if !seen.contains(entity.id), let found = StationCatalog.shared.station(id: entity.id) {
+                seen.insert(entity.id)
+                result.append(found)
+                if result.count >= 5 { break }
+            }
         }
-        if let favId = AppGroupStore.shared.favoriteStationIds.first,
-           let fav = StationCatalog.shared.station(id: favId) {
-            return fav
+        if !result.isEmpty {
+            return result
         }
-        return StationCatalog.shared.defaultStation
+        // Fallback: user's top favorite stations (up to 5) or default station.
+        for favId in AppGroupStore.shared.favoriteStationIds {
+            if !seen.contains(favId), let fav = StationCatalog.shared.station(id: favId) {
+                seen.insert(favId)
+                result.append(fav)
+                if result.count >= 5 { break }
+            }
+        }
+        return result.isEmpty ? [StationCatalog.shared.defaultStation] : result
     }
 
-    var selectedLineIds: [String] {
-        let stationRoutes = Set(resolvedStation.routes)
+    var resolvedStation: Station {
+        resolvedStations.first ?? StationCatalog.shared.defaultStation
+    }
+
+    func selectedLineIds(for station: Station) -> [String] {
+        let stationRoutes = Set(station.routes)
         let configured = lines.map { $0.id.uppercased() }
         // Keep only lines that serve this station; fall back to all station lines if none match
         let valid = configured.filter { stationRoutes.contains($0) }
-        return valid.isEmpty ? resolvedStation.routes : valid
+        return valid.isEmpty ? station.routes : valid
     }
 
-    /// Stable key isolating interactive widget state (page & direction) per configured widget.
+    /// Stable key isolating interactive widget state (station, page & direction) per configured widget.
     var widgetKey: String {
-        let st = resolvedStation.id
-        let ln = selectedLineIds.joined(separator: ",")
+        let st = resolvedStations.map(\.id).joined(separator: "+")
+        let ln = lines.map { $0.id.uppercased() }.joined(separator: ",")
         return "\(st)|\(direction.rawValue)|\(ln)|\(displayMode.rawValue)"
     }
 }
@@ -259,6 +277,63 @@ struct SelectLinePageIntent: AppIntent {
         var state = AppGroupStore.shared.widgetState(for: widgetKey)
         state.pageIndex = pageIndex
         AppGroupStore.shared.saveWidgetState(state, for: widgetKey)
+        return .result()
+    }
+}
+
+/// Tap ‹ / › or the station name on the widget to cycle between up to 5 configured stations in place.
+struct CycleStationIntent: AppIntent {
+    static var title: LocalizedStringResource = "Switch Station"
+    static var description = IntentDescription("Cycles through configured subway stations directly on the widget.")
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "Widget Key")
+    var widgetKey: String
+
+    @Parameter(title: "Station IDs")
+    var stationIds: [String]
+
+    @Parameter(title: "Step")
+    var delta: Int
+
+    init() {
+        self.widgetKey = ""
+        self.stationIds = []
+        self.delta = 1
+    }
+
+    init(widgetKey: String, stationIds: [String], delta: Int) {
+        self.widgetKey = widgetKey
+        self.stationIds = stationIds
+        self.delta = delta
+    }
+
+    func perform() async throws -> some IntentResult {
+        let count = stationIds.count
+        guard count > 1 else { return .result() }
+
+        var state = AppGroupStore.shared.widgetState(for: widgetKey)
+        let next = (state.stationIndex + delta) % count
+        let wrapped = next < 0 ? next + count : next
+        state.stationIndex = wrapped
+        // Reset line page when switching stations since each station serves different lines.
+        state.pageIndex = 0
+        AppGroupStore.shared.saveWidgetState(state, for: widgetKey)
+
+        // Warm live arrivals for the newly selected station if cache is missing or older than 90s.
+        let targetStationId = stationIds[wrapped]
+        let cached = AppGroupStore.shared.cachedSnapshot(for: targetStationId)
+        let cacheAge = cached.map { Date().timeIntervalSince($0.fetchedDate) } ?? .infinity
+        if cacheAge > 90 {
+            _ = try? await ArrivalsAPIClient.shared.fetchArrivals(
+                stationId: targetStationId,
+                direction: .both,
+                windowMinutes: 60,
+                limit: 40,
+                bypassCache: true
+            )
+        }
+
         return .result()
     }
 }

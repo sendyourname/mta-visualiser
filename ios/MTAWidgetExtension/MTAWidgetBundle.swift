@@ -22,5 +22,6 @@ struct MTASubwayBoardWidget: Widget {
 struct MTAWidgetBundle: WidgetBundle {
     var body: some Widget {
         MTASubwayBoardWidget()
+        MTASubwayLiveActivity()
     }
 }

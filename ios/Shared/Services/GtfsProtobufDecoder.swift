@@ -91,6 +91,12 @@ public enum GtfsProtobufDecoder {
         var pos: Int
         let end: Int
 
+        init(bytes: UnsafeBufferPointer<UInt8>, start: Int, end: Int) {
+            self.bytes = bytes
+            self.pos = start
+            self.end = end
+        }
+
         var hasMore: Bool { pos < end }
 
         mutating func readVarint() -> UInt64? {

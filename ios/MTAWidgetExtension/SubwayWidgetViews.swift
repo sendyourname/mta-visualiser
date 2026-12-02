@@ -37,19 +37,22 @@ private struct SmallVignelliWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Iconic Vignelli white top rule + station name
+            // Iconic Vignelli white top rule (segmented when multiple stations) + station name
             VStack(alignment: .leading, spacing: 5) {
-                Rectangle()
-                    .fill(Color.white)
-                    .frame(height: 2)
+                VignelliTopRule(
+                    stationCount: entry.stationCount,
+                    activeIndex: entry.activeStationIndex,
+                    height: 2
+                )
 
                 HStack(alignment: .top, spacing: 4) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(entry.station.name)
-                            .font(MTAFont.bold(12.5))
-                            .tracking(-0.3)
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
+                        StationSwitcherTitle(
+                            entry: entry,
+                            fontSize: 12.5,
+                            tracking: -0.3,
+                            showArrows: false
+                        )
 
                         Button(intent: ToggleDirectionIntent(
                             widgetKey: entry.widgetKey,
@@ -192,18 +195,21 @@ private struct MediumVignelliWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Roomy Single-Line Vignelli Header (time sits cleanly inside the refresh pill)
+            // Roomy Single-Line Vignelli Header (segmented white rule + station switcher when multi-station)
             VStack(alignment: .leading, spacing: 6) {
-                Rectangle()
-                    .fill(Color.white)
-                    .frame(height: 2)
+                VignelliTopRule(
+                    stationCount: entry.stationCount,
+                    activeIndex: entry.activeStationIndex,
+                    height: 2
+                )
 
                 HStack(alignment: .center, spacing: 6) {
-                    Text(entry.station.name)
-                        .font(MTAFont.bold(15))
-                        .tracking(-0.35)
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
+                    StationSwitcherTitle(
+                        entry: entry,
+                        fontSize: 14.5,
+                        tracking: -0.35,
+                        showArrows: true
+                    )
 
                     Spacer(minLength: 4)
 
@@ -294,18 +300,21 @@ private struct LargeVignelliWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Iconic Vignelli Header
+            // Iconic Vignelli Header (segmented top rule + station switcher when multi-station)
             VStack(alignment: .leading, spacing: 7) {
-                Rectangle()
-                    .fill(Color.white)
-                    .frame(height: 2.5)
+                VignelliTopRule(
+                    stationCount: entry.stationCount,
+                    activeIndex: entry.activeStationIndex,
+                    height: 2.5
+                )
 
                 HStack(alignment: .center, spacing: 6) {
-                    Text(entry.station.name)
-                        .font(MTAFont.bold(16.5))
-                        .tracking(-0.4)
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
+                    StationSwitcherTitle(
+                        entry: entry,
+                        fontSize: 16,
+                        tracking: -0.4,
+                        showArrows: true
+                    )
 
                     Spacer(minLength: 4)
 
@@ -407,6 +416,108 @@ private struct LargeVignelliWidgetView: View {
 }
 
 // MARK: - Reusable Vignelli Components
+
+/// Solid 2pt white Vignelli stripe for a single station, or crisp N-segment indicator bar for up to 5 stations.
+private struct VignelliTopRule: View {
+    let stationCount: Int
+    let activeIndex: Int
+    let height: CGFloat
+
+    var body: some View {
+        if stationCount <= 1 {
+            Rectangle()
+                .fill(Color.white)
+                .frame(height: height)
+        } else {
+            HStack(spacing: 3) {
+                ForEach(0..<stationCount, id: \.self) { idx in
+                    Rectangle()
+                        .fill(idx == activeIndex ? Color.white : Color.white.opacity(0.24))
+                        .frame(height: height)
+                }
+            }
+        }
+    }
+}
+
+/// Renders either the plain station title (1 station) or an in-place ‹ Station › switcher (2–5 stations).
+private struct StationSwitcherTitle: View {
+    let entry: SubwayBoardEntry
+    let fontSize: CGFloat
+    let tracking: CGFloat
+    let showArrows: Bool
+
+    var body: some View {
+        if entry.stationCount <= 1 {
+            Text(entry.station.name)
+                .font(MTAFont.bold(fontSize))
+                .tracking(tracking)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+        } else if showArrows {
+            HStack(spacing: 4) {
+                Button(intent: CycleStationIntent(
+                    widgetKey: entry.widgetKey,
+                    stationIds: entry.stationIds,
+                    delta: -1
+                )) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 18, height: 18)
+                        .background(MTASignPalette.pillFill)
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+
+                Button(intent: CycleStationIntent(
+                    widgetKey: entry.widgetKey,
+                    stationIds: entry.stationIds,
+                    delta: 1
+                )) {
+                    Text(entry.station.name)
+                        .font(MTAFont.bold(fontSize))
+                        .tracking(tracking)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.plain)
+
+                Button(intent: CycleStationIntent(
+                    widgetKey: entry.widgetKey,
+                    stationIds: entry.stationIds,
+                    delta: 1
+                )) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 18, height: 18)
+                        .background(MTASignPalette.pillFill)
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+            }
+        } else {
+            Button(intent: CycleStationIntent(
+                widgetKey: entry.widgetKey,
+                stationIds: entry.stationIds,
+                delta: 1
+            )) {
+                HStack(spacing: 3) {
+                    Text(entry.station.name)
+                        .font(MTAFont.bold(fontSize))
+                        .tracking(tracking)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundStyle(MTASignPalette.mutedText)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
 
 private struct DirectionSectionView: View {
     let title: String

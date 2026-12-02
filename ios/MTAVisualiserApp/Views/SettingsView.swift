@@ -73,7 +73,9 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Home Screen Widget Tips") {
+            Section("Home Screen Widget & Live Activity Tips") {
+                Label("Open any station and tap Start \"Leave Soon\" Live Activity to track trains on your Lock Screen & Dynamic Island with a walk-time countdown.", systemImage: "dot.radiowaves.left.and.right")
+                    .font(.footnote)
                 Label("Long-press the widget → Edit Widget to customize Station, Uptown/Downtown/Both, and specific Lines.", systemImage: "slider.horizontal.3")
                     .font(.footnote)
                 Label("Tap the timestamp/↻ pill on the widget to refresh arrivals in place without opening the app.", systemImage: "arrow.clockwise")

@@ -1,14 +1,30 @@
 import Foundation
 
 public struct WidgetInteractiveState: Codable, Hashable, Sendable {
+    /// Selected station index when multiple stations (up to 5) are configured on the widget.
+    public var stationIndex: Int
     /// Selected page index: 0 = "All" (combined lines), 1...N = individual line index.
     public var pageIndex: Int
     /// Optional in-place direction override toggled from the widget without editing configuration.
     public var directionOverride: DirectionFilter?
 
-    public init(pageIndex: Int = 0, directionOverride: DirectionFilter? = nil) {
+    public init(stationIndex: Int = 0, pageIndex: Int = 0, directionOverride: DirectionFilter? = nil) {
+        self.stationIndex = stationIndex
         self.pageIndex = pageIndex
         self.directionOverride = directionOverride
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case stationIndex
+        case pageIndex
+        case directionOverride
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.stationIndex = try container.decodeIfPresent(Int.self, forKey: .stationIndex) ?? 0
+        self.pageIndex = try container.decodeIfPresent(Int.self, forKey: .pageIndex) ?? 0
+        self.directionOverride = try container.decodeIfPresent(DirectionFilter.self, forKey: .directionOverride)
     }
 }
 
@@ -30,7 +46,7 @@ public final class AppGroupStore: @unchecked Sendable {
     public static let shared = AppGroupStore()
 
     /// Update this identifier in both entitlements files if you change your bundle ID prefix.
-    public static let appGroupIdentifier = "group.com.mtavisualiser.shared"
+    public static let appGroupIdentifier = "group.com.edwinho.mtavisualiser.shared"
 
     /// Default optional proxy URL for local simulator testing when `customProxy` mode is enabled.
     public static let defaultAPIBaseURL = "http://localhost:8787"
@@ -41,6 +57,7 @@ public final class AppGroupStore: @unchecked Sendable {
         static let favoriteStationIds = "mta.favoriteStationIds"
         static let widgetStatePrefix = "mta.widgetState."
         static let snapshotPrefix = "mta.snapshot."
+        static let walkMinutesPrefix = "mta.walkMinutes."
     }
 
     private let defaults: UserDefaults
@@ -140,5 +157,19 @@ public final class AppGroupStore: @unchecked Sendable {
         if let data = try? JSONEncoder().encode(snapshot) {
             defaults.set(data, forKey: Keys.snapshotPrefix + stationId)
         }
+    }
+
+    // MARK: - Per-Station Walk Time (Live Activity "Leave In" Countdown)
+
+    public func walkMinutes(for stationId: String) -> Int {
+        let key = Keys.walkMinutesPrefix + stationId
+        guard defaults.object(forKey: key) != nil else {
+            return 5
+        }
+        return max(0, defaults.integer(forKey: key))
+    }
+
+    public func setWalkMinutes(_ minutes: Int, for stationId: String) {
+        defaults.set(max(0, minutes), forKey: Keys.walkMinutesPrefix + stationId)
     }
 }

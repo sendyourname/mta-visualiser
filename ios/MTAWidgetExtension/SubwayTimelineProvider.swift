@@ -4,6 +4,8 @@ import WidgetKit
 struct SubwayBoardEntry: TimelineEntry {
     let date: Date
     let station: Station
+    let stationIds: [String]
+    let activeStationIndex: Int
     let widgetKey: String
     let activeDirection: DirectionFilter
     /// Pages available on this widget. When multiple lines exist, index 0 is "ALL" (or individual line in `.paged` mode).
@@ -14,6 +16,10 @@ struct SubwayBoardEntry: TimelineEntry {
     let fetchedAt: Date?
     let isStale: Bool
     let errorMessage: String?
+
+    var stationCount: Int {
+        max(1, stationIds.count)
+    }
 
     var activePageLabel: String {
         guard pages.indices.contains(activePageIndex) else { return "ALL" }
@@ -64,9 +70,14 @@ struct SubwayTimelineProvider: AppIntentTimelineProvider {
         singleEntry: Bool
     ) async -> [SubwayBoardEntry] {
         let now = Date()
-        let station = configuration.resolvedStation
+        let stations = configuration.resolvedStations
+        let stationIds = stations.map(\.id)
         let widgetKey = configuration.widgetKey
         let interactiveState = AppGroupStore.shared.widgetState(for: widgetKey)
+        let safeStationIndex = stations.indices.contains(interactiveState.stationIndex)
+            ? interactiveState.stationIndex
+            : 0
+        let station = stations[safeStationIndex]
         let activeDirection = interactiveState.directionOverride ?? configuration.direction.directionFilter
 
         // Build pages list:
@@ -74,7 +85,7 @@ struct SubwayTimelineProvider: AppIntentTimelineProvider {
         // - If multiple lines are selected:
         //   - `.combined`: ["ALL", "4", "5", "6", ...] (starts on "ALL", tap ‹/› or bullet to focus a single line)
         //   - `.paged`: ["4", "5", "6", ..., "ALL"] (starts on first line, tap ‹/› to flip line by line)
-        let configuredLines = configuration.selectedLineIds
+        let configuredLines = configuration.selectedLineIds(for: station)
         let pages: [String]
         if configuredLines.count <= 1 {
             pages = configuredLines.isEmpty ? ["ALL"] : configuredLines
@@ -144,6 +155,8 @@ struct SubwayTimelineProvider: AppIntentTimelineProvider {
                 SubwayBoardEntry(
                     date: entryDate,
                     station: station,
+                    stationIds: stationIds,
+                    activeStationIndex: safeStationIndex,
                     widgetKey: widgetKey,
                     activeDirection: activeDirection,
                     pages: pages,
@@ -204,6 +217,8 @@ struct SubwayTimelineProvider: AppIntentTimelineProvider {
         return SubwayBoardEntry(
             date: now,
             station: station,
+            stationIds: [station.id],
+            activeStationIndex: 0,
             widgetKey: "preview",
             activeDirection: .both,
             pages: routes.count > 1 ? ["ALL"] + routes : routes,

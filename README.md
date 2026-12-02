@@ -8,6 +8,10 @@ Works **zero-config out of the box** using a **Hybrid architecture**:
 
 ## Features
 
+- **Live Activities (Lock Screen & Dynamic Island):**
+  - Open any station and tap **Start "Leave Soon" Live Activity** (or tap the track button on any specific train row).
+  - Set a remembered **walk time** (`Off`, `3m`, `5m`, `7m`, `10m`, `15m`) per station to get a live second-by-second **Leave In** countdown (`🚶 4:32`) alongside the train's arrival countdown and next backup trains.
+  - Tap **`↻`** right on the Lock Screen or Dynamic Island to refresh live MTA ETAs in place, or **`✕`** to dismiss.
 - **Vignelli Enamel Home Screen Widgets (`Small`, `Medium`, `Large`):**
   - Pure `#000000` enamel plate, iconic 2pt white top rule, native iOS **`Helvetica Neue`**, official MTA trunk colors, and 45° rotated express diamonds (`<6>`, `<7>`, `<F>`).
   - **Customize per widget** (long-press → *Edit Widget*):
